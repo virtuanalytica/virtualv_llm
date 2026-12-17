@@ -203,10 +203,12 @@ treating either number as canonical.
    against llama.cpp — decides whether the CPU expert tier switches engines.
 7. NVFP4-TP2 repetition-loop instability: quality gate (8-task battery) on
    the day lane before scored daytime outputs are trusted.
-8. JEV SystemOne adapter for well_known_suite: stateful protocol
+8. JEV SystemOne and well_known_suite: stateful protocol
    (`POST /v1/systemone`, state + questions), key `virtualv-mom-local`
-   (hash-only in `~/.config/toddler-jev/keys.json`) — needs a small
-   adapter, not a suite flag.
+   (hash-only in `~/.config/toddler-jev/keys.json`). No small adapter is
+   needed: JEV is not a chat model but gives single-token answers over
+   fixed labels (see toddler
+   [`docs/jev/README.md`](https://github.com/virtuanalytica/toddler/blob/main/docs/jev/README.md)).
 
 ## 2026-09-24 decisions
 
