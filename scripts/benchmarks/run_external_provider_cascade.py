@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the well-known + specialist (+ contamination-audit, once wired) suites
+"""Run the well-known + specialist (+ contamination-audit, only on request) suites
 against cloud/agent-CLI providers -- Codex, Gemini/Antigravity, and (wired
 since 2026-09-24) Claude -- using the
 exact same well_known_suite.py entry point local GGUF models go through, so
@@ -23,6 +23,9 @@ per model and tears down afterward:
     A provider with a genuinely compliant endpoint would use well_known_suite.py's
     --external-api-key-env/--completions-path directly instead -- this kind
     exists specifically for endpoints that need request massaging.
+
+The contamination audit defaults to off here (--contamination-audit none):
+its pack is never sent to an external or cloud API unless a run asks for it.
 
 Z.ai has no key or CLI installed on this machine (checked 2026-09-23) -- not
 included here; add a PROVIDERS entry once credentials exist.
@@ -178,13 +181,14 @@ def record_cli_usage(name: str) -> None:
         row["output_budget"] = "uncapped: the agent CLI cannot truncate at max_tokens (local rows are capped)"
 
 
-def run_one(row_name: str, provider_key: str, model: str, specialists: str) -> int:
+def run_one(row_name: str, provider_key: str, model: str, specialists: str,
+            contamination: str = "none") -> int:
     provider = PROVIDERS[provider_key]
     name = f"{row_name}-{model}"
     common = ["python3", str(WKS), name, "--out", str(REPORT),
               "--engine", provider["engine"], "--physical-gpus", "9",
               "--topology", f"cloud/agent-CLI provider; no local GPU ({provider_key})",
-              "--specialists", specialists]
+              "--specialists", specialists, "--contamination-audit", contamination]
 
     port = free_port()
     accounted = provider.get("backend") in ("claude-cli", "omp")
@@ -210,6 +214,9 @@ def main() -> int:
     parser.add_argument("--provider", choices=sorted(PROVIDERS), action="append",
                         help="repeatable; default: all configured providers")
     parser.add_argument("--specialists", default="all")
+    parser.add_argument("--contamination-audit", default="none",
+                        help="none (default) or a well_known_suite.py audit list; the audit pack is "
+                             "never sent to an external/cloud API unless requested here")
     parser.add_argument("--row-prefix", default="cloud")
     parser.add_argument("--model", action="append",
                         help="repeatable; only run these model slugs of the selected providers")
@@ -223,7 +230,7 @@ def main() -> int:
                 continue
             row_name = f"{args.row_prefix}-{provider_key}"
             print(f"=== {provider_key} / {model} ===", flush=True)
-            rc = run_one(row_name, provider_key, model, args.specialists)
+            rc = run_one(row_name, provider_key, model, args.specialists, args.contamination_audit)
             if rc != 0:
                 failures += 1
                 print(f"FAILED: {provider_key}/{model} (rc={rc})", flush=True)
