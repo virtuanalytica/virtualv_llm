@@ -11,11 +11,11 @@ Job fields:
   id          unique name (also the file name)
   lane        label used for the idle report (e.g. "B")
   gpus        list of physical GPU indices (PCI bus order); [] for a CPU job
-  cmd         shell command for the measurement
+  cmd         command for the measurement: an argv list, or a string (see command_argv)
   cwd         working directory (default: root)
   max_hours   hard limit, at most 3 (whole job including server start)
   after       list of job ids that must be in done/ first (optional)
-  server      shell command that serves a model for cmd (optional; stopped when cmd ends)
+  server      command that serves a model for cmd, same forms as cmd (optional; stopped when cmd ends)
   server_url  URL that answers 200 once the server is ready (required with server)
   priority    lower runs first (default 50)
   resource    name of a shared server the job uses (e.g. "mom-live"); at most one running job per resource,
@@ -70,6 +70,18 @@ def save(path: Path, job: dict) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(job, indent=2))
     tmp.replace(path)
+
+
+def command_argv(command: str | list) -> list[str]:
+    """argv for a job command; jobs never run with shell=True.
+
+    A list is executed directly, without a shell (preferred for new jobs). A string keeps its
+    existing meaning (builtins, redirects, ``&&``, ``VAR=value`` prefixes) by running under an
+    explicit ``/bin/sh -c``.
+    """
+    if isinstance(command, list):
+        return [str(part) for part in command]
+    return ["/bin/sh", "-c", command]
 
 
 def validate(job: dict) -> None:
@@ -274,12 +286,12 @@ def run(path: Path) -> int:
     code, reason = 1, ""
     try:
         if job.get("server"):
-            server = subprocess.Popen(job["server"], shell=True, cwd=cwd, env=env, start_new_session=True,
+            server = subprocess.Popen(command_argv(job["server"]), cwd=cwd, env=env, start_new_session=True,
                                       stdout=open(d["logs"] / f"{job['id']}.server.log", "ab"), stderr=subprocess.STDOUT)
             if not wait_ready(job["server_url"], min(deadline, now() + 20 * 60), server):
                 reason = "server did not become ready"
                 return 1
-        proc = subprocess.Popen(job["cmd"], shell=True, cwd=cwd, env=env, start_new_session=True)
+        proc = subprocess.Popen(command_argv(job["cmd"]), cwd=cwd, env=env, start_new_session=True)
         try:
             code = proc.wait(timeout=max(1.0, deadline - now()))
         except subprocess.TimeoutExpired:
