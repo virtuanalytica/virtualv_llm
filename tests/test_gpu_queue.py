@@ -121,3 +121,16 @@ def test_terminating_the_wrapper_stops_its_server(q, tmp_path):
     time.sleep(1)
     with pytest.raises(Exception):
         urlopen("http://127.0.0.1:18766/", timeout=2)
+
+
+def test_command_argv_runs_lists_directly_and_strings_via_sh():
+    assert gq.command_argv(["python3", "-c", "print(1)"]) == ["python3", "-c", "print(1)"]
+    assert gq.command_argv("exit 3") == ["/bin/sh", "-c", "exit 3"]
+
+
+def test_argv_list_job_runs_without_a_shell(q, tmp_path):
+    out = tmp_path / "argv.txt"
+    gq.submit(q, job("argv", [4], ["python3", "-c", f"open({str(out)!r}, 'w').write('$HOME')"]))
+    gq.tick(q)
+    assert wait_for(lambda: (q / "done/argv.json").exists())
+    assert out.read_text() == "$HOME"

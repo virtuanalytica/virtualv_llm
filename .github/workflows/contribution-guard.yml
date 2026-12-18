@@ -4,7 +4,7 @@ name: contribution-guard
 # pull request cannot edit its own gate. It never checks out or executes the
 # pull request's code: the head is read as data through the API only.
 on:
-  pull_request_target:
+  pull_request_target:  # zizmor: ignore[dangerous-triggers] base-branch code only, read-only token
     types: [opened, synchronize, reopened, edited]
 
 permissions:
